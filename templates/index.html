@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>MNIST手写数字识别教学系统 - 增强版</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: manipulation;
+        }
+        
+        :root {
+            --primary: #667eea;
+            --primary-dark: #5a6fd6;
+            --secondary: #764ba2;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --info: #17a2b8;
+            --light: #f8f9fa;
+            --dark: #343a40;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            min-height: 100vh;
+            padding: 10px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 15px;
+            padding: 10px;
+        }
+        
+        header h1 {
+            font-size: 1.8em;
+            margin-bottom: 5px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        header p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        
+        .model-selector {
+            background: rgba(255,255,255,0.1);
+            padding: 10px 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .model-selector label {
+            color: white;
+            font-weight: 600;
+        }
+        
+        .model-selector select, .model-selector input {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 20px;
+            font-size: 14px;
+            background: white;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+        
+        .card h2 {
+            color: var(--dark);
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .card h2 .badge {
+            background: var(--primary);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.7em;
+        }
+        
+        .drawing-section {
+            text-align: center;
+        }
+        
+        #canvas-container {
+            display: inline-block;
+            border: 3px solid #ddd;
+            border-radius: 10px;
+            background: #000;
+            cursor: crosshair;
+            margin-bottom: 15px;
+            touch-action: none;
+            position: relative;
+        }
+        
+        #drawingCanvas {
+            display: block;
+            border-radius: 7px;
+            touch-action: none;
+        }
+        
+        .tool-controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .tool-btn {
+            padding: 8px 15px;
+            border: 2px solid #ddd;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+        
+        .tool-btn.active {
+            border-color: var(--primary);
+            background: var(--primary);
+            color: white;
+        }
+        
+        .tool-btn:hover:not(.active) {
+            border-color: var(--primary);
+        }
+        
+        .size-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .size-control input[type="range"] {
+            width: 100px;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #218838;
+        }
+        
+        .btn-warning {
+            background: var(--warning);
+            color: var(--dark);
+        }
+        
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-info {
+            background: var(--info);
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background: #138496;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .result-section {
+            text-align: center;
+        }
+        
+        .predicted-digit {
+            font-size: 6em;
+            font-weight: bold;
+            color: var(--primary);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            margin: 10px 0;
+        }
+        
+        .confidence {
+            font-size: 1.2em;
+            color: #666;
+            margin-bottom: 15px;
+        }
+        
+        .confidence-bar {
+            width: 100%;
+            height: 25px;
+            background: #e9ecef;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 12px;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        .probability-list {
+            margin-top: 15px;
+        }
+        
+        .probability-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+        }
+        
+        .digit-label {
+            width: 25px;
+            font-weight: bold;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        .probability-bar-container {
+            flex: 1;
+            height: 16px;
+            background: #e9ecef;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 0 8px;
+        }
+        
+        .probability-bar {
+            height: 100%;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 8px;
+            transition: width 0.3s ease;
+        }
+        
+        .probability-value {
+            width: 50px;
+            text-align: right;
+            font-weight: 600;
+            color: #666;
+            font-size: 12px;
+        }
+        
+        .correction-section {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .correction-section h4 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+        
+        .correction-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+        
+        .digit-btn {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--primary);
+            border-radius: 50%;
+            background: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .digit-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .multi-digit-result {
+            margin-top: 15px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .multi-digit-result h4 {
+            color: var(--success);
+            margin-bottom: 10px;
+        }
+        
+        .multi-digit-display {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .digit-card {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .digit-card .digit {
+            font-size: 2em;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        
+        .digit-card .conf {
+            font-size: 0.8em;
+            color: #666;
+        }
+        
+        .tabs-container {
+            margin-top: 15px;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .tab {
+            padding: 8px 16px;
+            background: #e9ecef;
+            border: none;
+            border-radius: 15px 15px 0 0;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+        
+        .tab.active {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .tab:hover:not(.active) {
+            background: #dee2e6;
+        }
+        
+        .tab-content {
+            display: none;
+            text-align: center;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .visualization-image {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+        
+        .feature-maps-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+        }
+        
+        .feature-map-layer {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .feature-map-layer h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+        
+        .training-panel {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .training-config {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .config-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .config-item label {
+            font-weight: 600;
+            font-size: 12px;
+            color: #555;
+        }
+        
+        .config-item select, .config-item input {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        
+        .progress-container {
+            margin: 15px 0;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .training-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card .label {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .value {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+            font-size: 13px;
+        }
+        
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+            font-size: 13px;
+        }
+        
+        .batch-upload {
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .batch-upload:hover {
+            border-color: var(--primary);
+            background: #f8f9ff;
+        }
+        
+        .batch-upload.dragover {
+            border-color: var(--primary);
+            background: #e8f0ff;
+        }
+        
+        .batch-results {
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .batch-result-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .batch-result-item img {
+            width: 50px;
+            height: 50px;
+            border-radius: 5px;
+        }
+        
+        .inference-mode-toggle {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: var(--success);
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        
+        .error-samples-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .error-sample-card {
+            background: #fff5f5;
+            border: 2px solid #ffcccc;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+        
+        .error-sample-card canvas {
+            width: 56px;
+            height: 56px;
+            image-rendering: pixelated;
+            margin-bottom: 5px;
+        }
+        
+        .error-sample-card .true-label {
+            color: var(--success);
+            font-weight: bold;
+        }
+        
+        .error-sample-card .pred-label {
+            color: var(--danger);
+            font-weight: bold;
+        }
+        
+        @media (max-width: 900px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 1.4em;
+            }
+            
+            .predicted-digit {
+                font-size: 4em;
+            }
+            
+            .model-selector {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+        
+        .history-display {
+            margin-top: 15px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            background: white;
+            border-radius: 5px;
+            margin-bottom: 5px;
+        }
+        
+        .history-item canvas {
+            width: 40px;
+            height: 40px;
+            image-rendering: pixelated;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>MNIST手写数字识别教学系统</h1>
+            <p>基于TensorFlow CNN的深度学习教学演示 | 支持多模型对比、Grad-CAM热力图、增量学习</p>
+        </header>
+        
+        <div class="model-selector">
+            <label>推理模式:</label>
+            <div class="inference-mode-toggle">
+                <span id="backend-label" style="color: white; font-weight: 600;">后端推理</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="frontendMode" onchange="toggleInferenceMode()">
+                    <span class="slider"></span>
+                </label>
+                <span id="frontend-label" style="color: rgba(255,255,255,0.7);">前端推理(TF.js)</span>
+            </div>
+            
+            <label>选择模型:</label>
+            <select id="modelSelect" onchange="loadModelInfo()">
+                <option value="default">默认模型</option>
+            </select>
+            
+            <label>识别模式:</label>
+            <select id="recognitionMode">
+                <option value="single">单数字识别</option>
+                <option value="multi">多数字识别</option>
+            </select>
+        </div>
+        
+        <div class="main-content">
+            <div class="card drawing-section">
+                <h2>手写输入区 <span class="badge" id="currentTool">画笔</span></h2>
+                
+                <div class="tool-controls">
+                    <button class="tool-btn active" data-tool="pen" onclick="selectTool('pen')">
+                        ✏️ 画笔
+                    </button>
+                    <button class="tool-btn" data-tool="eraser" onclick="selectTool('eraser')">
+                        🧹 橡皮擦
+                    </button>
+                    <div class="size-control">
+                        <span>大小:</span>
+                        <input type="range" id="brushSize" min="5" max="50" value="20" oninput="updateBrushSize()">
+                        <span id="sizeValue">20</span>
+                    </div>
+                </div>
+                
+                <div id="canvas-container">
+                    <canvas id="drawingCanvas" width="560" height="280"></canvas>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="btn btn-primary" onclick="predict()">🔍 识别</button>
+                    <button class="btn btn-secondary" onclick="clearCanvas()">🗑️ 清空</button>
+                    <button class="btn btn-info" onclick="showFeatureMaps()">📊 特征图</button>
+                    <button class="btn btn-success" onclick="showGradCAM()">🔥 热力图</button>
+                </div>
+                
+                <div id="loading" class="loading">
+                    <div class="spinner"></div>
+                    <p id="loadingText">正在处理...</p>
+                </div>
+                
+                <div id="error" class="error-message"></div>
+                <div id="success" class="success-message"></div>
+            </div>
+            
+            <div class="card result-section">
+                <h2>识别结果</h2>
+                
+                <div id="no-result" style="color: #999; font-style: italic; margin-top: 50px;">
+                    请在左侧画布书写数字后点击"识别"
+                </div>
+                
+                <div id="single-result" style="display: none;">
+                    <div class="predicted-digit" id="predicted-digit">-</div>
+                    <div class="confidence" id="confidence-text">置信度: 0%</div>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" id="main-confidence-bar" style="width: 0%;"></div>
+                    </div>
+                    
+                    <div class="probability-list">
+                        <h4 style="margin-bottom: 10px; color: #333;">各数字概率分布</h4>
+                        <div id="probability-bars"></div>
+                    </div>
+                </div>
+                
+                <div class="multi-digit-result" id="multi-result">
+                    <h4>多数字识别结果</h4>
+                    <div class="multi-digit-display" id="multi-digit-display"></div>
+                    <div style="margin-top: 15px; font-size: 1.5em; font-weight: bold; color: var(--primary);" id="combined-result"></div>
+                </div>
+                
+                <div class="correction-section" id="correction-section">
+                    <h4>❌ 识别错误？选择正确的数字:</h4>
+                    <div class="correction-buttons" id="correction-buttons"></div>
+                    <div style="margin-top: 10px;">
+                        <button class="btn btn-success" onclick="submitCorrection()">提交纠错</button>
+                        <button class="btn btn-secondary" onclick="hideCorrection()">取消</button>
+                    </div>
+                </div>
+                
+                <div class="tabs-container">
+                    <div class="tabs">
+                        <button class="tab active" onclick="switchTab('viz')">可视化</button>
+                        <button class="tab" onclick="switchTab('train')">模型训练</button>
+                        <button class="tab" onclick="switchTab('batch')">批量预测</button>
+                        <button class="tab" onclick="switchTab('history')">纠错历史</button>
+                    </div>
+                    
+                    <div class="tab-content active" id="viz-tab">
+                        <div class="tabs" style="margin-top: 10px;">
+                            <button class="tab active" onclick="switchSubTab('confusion')">混淆矩阵</button>
+                            <button class="tab" onclick="switchSubTab('accuracy')">准确率曲线</button>
+                            <button class="tab" onclick="switchSubTab('features')">特征图</button>
+                            <button class="tab" onclick="switchSubTab('gradcam')">Grad-CAM</button>
+                            <button class="tab" onclick="switchSubTab('errors')">易错样本</button>
+                        </div>
+                        
+                        <div id="viz-content" style="margin-top: 15px;">
+                            <p style="color: #666; margin-bottom: 10px;">选择上方选项卡查看不同的可视化结果</p>
+                            <button class="btn btn-primary" onclick="loadConfusionMatrix()">加载混淆矩阵</button>
+                            <div id="viz-image-container" style="margin-top: 15px;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="tab-content" id="train-tab">
+                        <div class="training-panel">
+                            <h4 style="margin-bottom: 10px;">模型训练配置</h4>
+                            <div class="training-config">
+                                <div class="config-item">
+                                    <label>模型架构:</label>
+                                    <select id="trainArchitecture">
+                                        <option value="simple_cnn">SimpleCNN (基础)</option>
+                                        <option value="lenet">LeNet-5 (经典)</option>
+                                        <option value="deep_cnn">DeepCNN (深度)</option>
+                                        <option value="resnet">MiniResNet (残差)</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label>训练轮数:</label>
+                                    <input type="number" id="trainEpochs" value="10" min="1" max="100">
+                                </div>
+                                <div class="config-item">
+                                    <label>批次大小:</label>
+                                    <select id="trainBatchSize">
+                                        <option value="32">32</option>
+                                        <option value="64">64</option>
+                                        <option value="128" selected>128</option>
+                                        <option value="256">256</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label>模型名称:</label>
+                                    <input type="text" id="modelName" placeholder="my_model">
+                                </div>
+                            </div>
+                            
+                            <button class="btn btn-primary" id="trainBtn" onclick="startTraining()">
+                                🚀 开始训练
+                            </button>
+                            <button class="btn btn-danger" id="stopTrainBtn" style="display: none;" onclick="stopTraining()">
+                                ⏹️ 停止训练
+                            </button>
+                        </div>
+                        
+                        <div id="progressSection" style="display: none;">
+                            <div class="progress-container">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                    <span id="progressText">训练进度: 0%</span>
+                                    <span id="epochText">Epoch: 0/0</span>
+                                </div>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="trainProgressBar" style="width: 0%;">0%</div>
+                                </div>
+                            </div>
+                            
+                            <div class="training-stats">
+                                <div class="stat-card">
+                                    <div class="label">训练准确率</div>
+                                    <div class="value" id="trainAcc">0.00%</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="label">验证准确率</div>
+                                    <div class="value" id="valAcc">0.00%</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="label">训练损失</div>
+                                    <div class="value" id="trainLoss">0.0000</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="label">验证损失</div>
+                                    <div class="value" id="valLoss">0.0000</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top: 15px; padding: 10px; background: #e8f5e9; border-radius: 8px;">
+                            <h4 style="color: var(--success); margin-bottom: 10px;">📚 架构说明</h4>
+                            <div id="architectureInfo">
+                                <p><strong>SimpleCNN:</strong> 3层卷积神经网络，适合快速训练和教学演示</p>
+                                <p><strong>LeNet-5:</strong> 经典的LeNet架构，使用平均池化</p>
+                                <p><strong>DeepCNN:</strong> 深度CNN，包含BatchNorm和Dropout，准确率更高</p>
+                                <p><strong>MiniResNet:</strong> 残差网络，包含跳跃连接，缓解梯度消失</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="tab-content" id="batch-tab">
+                        <div class="batch-upload" id="batchDropZone" 
+                             onclick="document.getElementById('batchFileInput').click()"
+                             ondragover="handleDragOver(event)"
+                             ondragleave="handleDragLeave(event)"
+                             ondrop="handleDrop(event)">
+                            <div style="font-size: 2em; margin-bottom: 10px;">📁</div>
+                            <p>点击或拖拽图片到此处进行批量预测</p>
+                            <p style="font-size: 0.8em; color: #666; margin-top: 5px;">支持 PNG, JPG 格式</p>
+                        </div>
+                        <input type="file" id="batchFileInput" multiple accept="image/*" style="display: none;" onchange="handleBatchFiles(event)">
+                        
+                        <div id="batchResults" class="batch-results"></div>
+                    </div>
+                    
+                    <div class="tab-content" id="history-tab">
+                        <div style="text-align: left;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                <h4>我的纠错历史</h4>
+                                <div>
+                                    <span id="correctionCount" style="color: var(--primary); font-weight: bold;">0</span> 条记录
+                                    <button class="btn btn-warning" style="margin-left: 10px;" onclick="startIncrementalTrain()">
+                                        🔄 增量学习
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="historyList" class="history-display">
+                                <p style="color: #999; text-align: center;">暂无纠错记录</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let currentTool = 'pen';
+        let brushSize = 20;
+        let currentModel = 'default';
+        let useFrontendInference = false;
+        let tfjsModel = null;
+        let currentPrediction = null;
+        let currentImage = null;
+        let selectedCorrection = null;
+        let trainingInterval = null;
+        let currentTrainingModelKey = null;
+        
+        function initCanvas() {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            updateToolStyle();
+        }
+        
+        initCanvas();
+        
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+        
+        canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+        canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+        canvas.addEventListener('touchend', stopDrawing);
+        
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            return {
+                x: (e.clientX - rect.left) * scaleX,
+                y: (e.clientY - rect.top) * scaleY
+            };
+        }
+        
+        function getTouchPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const touch = e.touches[0];
+            return {
+                x: (touch.clientX - rect.left) * scaleX,
+                y: (touch.clientY - rect.top) * scaleY
+            };
+        }
+        
+        function startDrawing(e) {
+            isDrawing = true;
+            const pos = getMousePos(e);
+            lastX = pos.x;
+            lastY = pos.y;
+            
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, brushSize / 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        function handleTouchStart(e) {
+            e.preventDefault();
+            isDrawing = true;
+            const pos = getTouchPos(e);
+            lastX = pos.x;
+            lastY = pos.y;
+            
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, brushSize / 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        function draw(e) {
+            if (!isDrawing) return;
+            
+            const pos = getMousePos(e);
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+        
+        function handleTouchMove(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            
+            const pos = getTouchPos(e);
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+        
+        function stopDrawing() {
+            isDrawing = false;
+        }
+        
+        function selectTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tool === tool);
+            });
+            document.getElementById('currentTool').textContent = tool === 'pen' ? '画笔' : '橡皮擦';
+            updateToolStyle();
+        }
+        
+        function updateToolStyle() {
+            if (currentTool === 'pen') {
+                ctx.strokeStyle = '#ffffff';
+                ctx.fillStyle = '#ffffff';
+            } else {
+                ctx.strokeStyle = '#000000';
+                ctx.fillStyle = '#000000';
+            }
+            ctx.lineWidth = brushSize;
+        }
+        
+        function updateBrushSize() {
+            brushSize = parseInt(document.getElementById('brushSize').value);
+            document.getElementById('sizeValue').textContent = brushSize;
+            ctx.lineWidth = brushSize;
+        }
+        
+        function clearCanvas() {
+            initCanvas();
+            document.getElementById('no-result').style.display = 'block';
+            document.getElementById('single-result').style.display = 'none';
+            document.getElementById('multi-result').style.display = 'none';
+            document.getElementById('correction-section').style.display = 'none';
+            document.getElementById('viz-image-container').innerHTML = '';
+            currentPrediction = null;
+            currentImage = null;
+        }
+        
+        function showLoading(text = '正在处理...') {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('loadingText').textContent = text;
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('success').style.display = 'none';
+        }
+        
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            hideLoading();
+        }
+        
+        function showSuccess(message) {
+            const successDiv = document.getElementById('success');
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            setTimeout(() => { successDiv.style.display = 'none'; }, 3000);
+        }
+        
+        function getCanvasImage() {
+            return canvas.toDataURL('image/png');
+        }
+        
+        async function toggleInferenceMode() {
+            useFrontendInference = document.getElementById('frontendMode').checked;
+            
+            if (useFrontendInference) {
+                document.getElementById('backend-label').style.color = 'rgba(255,255,255,0.7)';
+                document.getElementById('frontend-label').style.color = 'white';
+                document.getElementById('frontend-label').style.fontWeight = '600';
+                
+                if (!tfjsModel) {
+                    showLoading('正在加载TF.js模型...');
+                    try {
+                        tfjsModel = await tf.loadLayersModel('/static/model/model.json');
+                        showSuccess('TF.js模型加载成功！');
+                    } catch (e) {
+                        showError('TF.js模型加载失败，请确保已转换模型: ' + e.message);
+                        document.getElementById('frontendMode').checked = false;
+                        useFrontendInference = false;
+                        toggleInferenceMode();
+                    }
+                }
+            } else {
+                document.getElementById('backend-label').style.color = 'white';
+                document.getElementById('backend-label').style.fontWeight = '600';
+                document.getElementById('frontend-label').style.color = 'rgba(255,255,255,0.7)';
+            }
+        }
+        
+        async function predict() {
+            const mode = document.getElementById('recognitionMode').value;
+            currentImage = getCanvasImage();
+            
+            if (mode === 'multi') {
+                await predictMultiDigit();
+            } else {
+                await predictSingleDigit();
+            }
+        }
+        
+        async function predictSingleDigit() {
+            showLoading('正在识别...');
+            
+            try {
+                let result;
+                
+                if (useFrontendInference && tfjsModel) {
+                    result = await predictWithTFJS(currentImage);
+                } else {
+                    result = await predictWithBackend(currentImage);
+                }
+                
+                currentPrediction = result;
+                displaySingleResult(result);
+                hideLoading();
+                
+            } catch (error) {
+                showError('识别失败: ' + error.message);
+            }
+        }
+        
+        async function predictWithBackend(imageData) {
+            const response = await fetch('/api/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    image: imageData,
+                    model: currentModel 
+                })
+            });
+            
+            const data = await response.json();
+            if (data.error) throw new Error(data.error);
+            return data;
+        }
+        
+        async function predictWithTFJS(imageData) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = async () => {
+                    try {
+                        const tensor = tf.browser.fromPixels(img, 1)
+                            .resizeBilinear([28, 28])
+                            .toFloat()
+                            .div(255.0);
+                        
+                        const inverted = tf.scalar(1.0).sub(tensor);
+                        const input = inverted.expandDims(0);
+                        
+                        const prediction = tfjsModel.predict(input);
+                        const probabilities = await prediction.data();
+                        const digit = tf.argMax(prediction, 1).dataSync()[0];
+                        const confidence = probabilities[digit];
+                        
+                        tensor.dispose();
+                        inverted.dispose();
+                        input.dispose();
+                        prediction.dispose();
+                        
+                        resolve({
+                            digit: digit,
+                            confidence: confidence,
+                            probabilities: Array.from(probabilities)
+                        });
+                    } catch (e) {
+                        reject(e);
+                    }
+                };
+                img.onerror = reject;
+                img.src = imageData;
+            });
+        }
+        
+        async function predictMultiDigit() {
+            showLoading('正在识别多数字...');
+            
+            try {
+                const response = await fetch('/api/predict/multi', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        image: currentImage,
+                        model: currentModel 
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                displayMultiResult(data);
+                hideLoading();
+                
+            } catch (error) {
+                showError('多数字识别失败: ' + error.message);
+            }
+        }
+        
+        function displaySingleResult(data) {
+            document.getElementById('no-result').style.display = 'none';
+            document.getElementById('single-result').style.display = 'block';
+            document.getElementById('multi-result').style.display = 'none';
+            
+            document.getElementById('predicted-digit').textContent = data.digit;
+            document.getElementById('confidence-text').textContent = 
+                `置信度: ${(data.confidence * 100).toFixed(2)}%`;
+            
+            const mainBar = document.getElementById('main-confidence-bar');
+            mainBar.style.width = `${data.confidence * 100}%`;
+            mainBar.textContent = `${(data.confidence * 100).toFixed(1)}%`;
+            
+            const barsContainer = document.getElementById('probability-bars');
+            barsContainer.innerHTML = '';
+            
+            data.probabilities.forEach((prob, index) => {
+                const item = document.createElement('div');
+                item.className = 'probability-item';
+                
+                item.innerHTML = `
+                    <span class="digit-label">${index}</span>
+                    <div class="probability-bar-container">
+                        <div class="probability-bar" style="width: ${prob * 100}%"></div>
+                    </div>
+                    <span class="probability-value">${(prob * 100).toFixed(1)}%</span>
+                `;
+                
+                barsContainer.appendChild(item);
+            });
+            
+            showCorrectionButtons(data.digit);
+        }
+        
+        function displayMultiResult(data) {
+            document.getElementById('no-result').style.display = 'none';
+            document.getElementById('single-result').style.display = 'none';
+            document.getElementById('multi-result').style.display = 'block';
+            
+            const display = document.getElementById('multi-digit-display');
+            display.innerHTML = '';
+            
+            data.digits.forEach((digit, index) => {
+                const card = document.createElement('div');
+                card.className = 'digit-card';
+                card.innerHTML = `
+                    <div class="digit">${digit.digit}</div>
+                    <div class="conf">${(digit.confidence * 100).toFixed(1)}%</div>
+                `;
+                display.appendChild(card);
+            });
+            
+            document.getElementById('combined-result').textContent = 
+                `识别结果: ${data.combined}`;
+        }
+        
+        function showCorrectionButtons(predictedDigit) {
+            const container = document.getElementById('correction-buttons');
+            container.innerHTML = '';
+            
+            for (let i = 0; i <= 9; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'digit-btn';
+                if (i === predictedDigit) {
+                    btn.style.background = 'var(--success)';
+                    btn.style.color = 'white';
+                    btn.style.borderColor = 'var(--success)';
+                }
+                btn.textContent = i;
+                btn.onclick = () => selectCorrection(i, btn);
+                container.appendChild(btn);
+            }
+            
+            document.getElementById('correction-section').style.display = 'block';
+            selectedCorrection = null;
+        }
+        
+        function selectCorrection(digit, btn) {
+            selectedCorrection = digit;
+            document.querySelectorAll('.digit-btn').forEach(b => {
+                b.style.background = '';
+                b.style.color = '';
+                b.style.borderColor = 'var(--primary)';
+            });
+            btn.style.background = 'var(--warning)';
+            btn.style.color = 'var(--dark)';
+            btn.style.borderColor = 'var(--warning)';
+        }
+        
+        function hideCorrection() {
+            document.getElementById('correction-section').style.display = 'none';
+            selectedCorrection = null;
+        }
+        
+        async function submitCorrection() {
+            if (selectedCorrection === null) {
+                showError('请选择正确的数字');
+                return;
+            }
+            
+            if (!currentImage) {
+                showError('没有图像数据');
+                return;
+            }
+            
+            showLoading('正在提交纠错...');
+            
+            try {
+                const response = await fetch('/api/correct', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        image: currentImage,
+                        correct_label: selectedCorrection,
+                        predicted_label: currentPrediction ? currentPrediction.digit : null
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                showSuccess(`纠错提交成功！共 ${data.total_corrections} 条记录`);
+                hideCorrection();
+                loadCorrectionHistory();
+                
+            } catch (error) {
+                showError('提交失败: ' + error.message);
+            }
+        }
+        
+        async function loadCorrectionHistory() {
+            try {
+                const response = await fetch('/api/user/corrections');
+                const data = await response.json();
+                
+                document.getElementById('correctionCount').textContent = data.count || 0;
+                
+                const list = document.getElementById('historyList');
+                if (data.count === 0) {
+                    list.innerHTML = '<p style="color: #999; text-align: center;">暂无纠错记录</p>';
+                } else {
+                    list.innerHTML = '';
+                    data.corrections.forEach(corr => {
+                        const item = document.createElement('div');
+                        item.className = 'history-item';
+                        item.innerHTML = `
+                            <div>
+                                <strong>正确: ${corr.correct_label}</strong>
+                                ${corr.predicted_label !== null ? ` | 预测: ${corr.predicted_label}` : ''}
+                            </div>
+                            <div style="font-size: 0.8em; color: #666;">${corr.id}</div>
+                        `;
+                        list.appendChild(item);
+                    });
+                }
+                
+            } catch (error) {
+                console.error('加载历史失败:', error);
+            }
+        }
+        
+        async function startIncrementalTrain() {
+            showLoading('正在进行增量学习...');
+            
+            try {
+                const response = await fetch('/api/incremental_train', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: currentModel,
+                        epochs: 5,
+                        batch_size: 8
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                showSuccess('增量学习完成！模型已更新');
+                
+            } catch (error) {
+                showError('增量学习失败: ' + error.message);
+            }
+        }
+        
+        async function showFeatureMaps() {
+            if (!currentImage) {
+                showError('请先书写数字并识别');
+                return;
+            }
+            
+            showLoading('正在生成特征图...');
+            switchTab('viz');
+            switchSubTab('features');
+            
+            try {
+                const response = await fetch('/api/feature_maps', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        image: currentImage,
+                        model: currentModel 
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                const container = document.getElementById('viz-image-container');
+                container.innerHTML = '';
+                
+                const mapsContainer = document.createElement('div');
+                mapsContainer.className = 'feature-maps-container';
+                
+                data.feature_maps.forEach(layer => {
+                    const layerDiv = document.createElement('div');
+                    layerDiv.className = 'feature-map-layer';
+                    layerDiv.innerHTML = `
+                        <h3>${layer.layer_name} (${layer.num_filters} 个过滤器)</h3>
+                        <img src="data:image/png;base64,${layer.image}" 
+                             alt="${layer.layer_name} 特征图" 
+                             class="visualization-image"
+                             style="max-width: 400px;">
+                    `;
+                    mapsContainer.appendChild(layerDiv);
+                });
+                
+                container.appendChild(mapsContainer);
+                hideLoading();
+                
+            } catch (error) {
+                showError('生成特征图失败: ' + error.message);
+            }
+        }
+        
+        async function showGradCAM() {
+            if (!currentImage) {
+                showError('请先书写数字并识别');
+                return;
+            }
+            
+            showLoading('正在生成Grad-CAM热力图...');
+            switchTab('viz');
+            switchSubTab('gradcam');
+            
+            try {
+                const response = await fetch('/api/gradcam', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        image: currentImage,
+                        model: currentModel,
+                        class_idx: currentPrediction ? currentPrediction.digit : null
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                const container = document.getElementById('viz-image-container');
+                container.innerHTML = `
+                    <h4 style="margin-bottom: 10px;">Grad-CAM 热力图 - 预测类别: ${data.predicted_class}</h4>
+                    <p style="color: #666; margin-bottom: 15px;">
+                        热力图显示了模型关注的区域，红色表示高激活区域
+                    </p>
+                    <img src="data:image/png;base64,${data.image}" 
+                         alt="Grad-CAM" 
+                         class="visualization-image">
+                `;
+                hideLoading();
+                
+            } catch (error) {
+                showError('生成热力图失败: ' + error.message);
+            }
+        }
+        
+        async function loadConfusionMatrix() {
+            showLoading('正在加载混淆矩阵...');
+            
+            try {
+                const response = await fetch(`/api/confusion_matrix?model=${currentModel}`);
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                const container = document.getElementById('viz-image-container');
+                container.innerHTML = `
+                    <img src="data:image/png;base64,${data.confusion_matrix.image}" 
+                         alt="混淆矩阵" 
+                         class="visualization-image">
+                `;
+                hideLoading();
+                
+            } catch (error) {
+                showError('加载失败: ' + error.message);
+            }
+        }
+        
+        async function loadAccuracyCurve() {
+            showLoading('正在加载准确率曲线...');
+            
+            try {
+                const response = await fetch(`/api/accuracy_curve?model=${currentModel}`);
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                const container = document.getElementById('viz-image-container');
+                container.innerHTML = `
+                    <img src="data:image/png;base64,${data.accuracy_curve.image}" 
+                         alt="准确率曲线" 
+                         class="visualization-image">
+                `;
+                hideLoading();
+                
+            } catch (error) {
+                showError('加载失败: ' + error.message);
+            }
+        }
+        
+        async function loadErrorSamples() {
+            showLoading('正在加载易错样本...');
+            
+            try {
+                const response = await fetch(`/api/error_samples?model=${currentModel}&num=20`);
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                const container = document.getElementById('viz-image-container');
+                
+                if (data.message) {
+                    container.innerHTML = `<p style="color: var(--success);">${data.message}</p>`;
+                } else {
+                    container.innerHTML = `
+                        <h4 style="margin-bottom: 10px;">易错样本分析 (共 ${data.count} 个)</h4>
+                        <p style="color: #666; margin-bottom: 15px;">
+                            这些是模型在测试集上识别错误的样本，帮助理解模型的弱点
+                        </p>
+                        <div class="error-samples-grid" id="errorSamplesGrid"></div>
+                    `;
+                    
+                    if (data.visualization) {
+                        const vizDiv = document.createElement('div');
+                        vizDiv.style.marginBottom = '20px';
+                        vizDiv.innerHTML = `
+                            <img src="data:image/png;base64,${data.visualization}" 
+                                 alt="易错样本可视化" 
+                                 class="visualization-image">
+                        `;
+                        container.insertBefore(vizDiv, container.firstChild);
+                    }
+                }
+                hideLoading();
+                
+            } catch (error) {
+                showError('加载失败: ' + error.message);
+            }
+        }
+        
+        async function loadModelInfo() {
+            currentModel = document.getElementById('modelSelect').value;
+            showLoading('正在加载模型列表...');
+            
+            try {
+                const response = await fetch('/api/models');
+                const data = await response.json();
+                
+                const select = document.getElementById('modelSelect');
+                select.innerHTML = '';
+                
+                for (const [key, info] of Object.entries(data.available_models)) {
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = info.name || key;
+                    if (key === currentModel) option.selected = true;
+                    select.appendChild(option);
+                }
+                
+                hideLoading();
+                
+            } catch (error) {
+                console.error('加载模型列表失败:', error);
+            }
+        }
+        
+        async function startTraining() {
+            const architecture = document.getElementById('trainArchitecture').value;
+            const epochs = parseInt(document.getElementById('trainEpochs').value);
+            const batchSize = parseInt(document.getElementById('trainBatchSize').value);
+            const modelName = document.getElementById('modelName').value.trim() || 
+                `trained_${Date.now().toString(36)}`;
+            
+            currentTrainingModelKey = modelName;
+            
+            document.getElementById('trainBtn').style.display = 'none';
+            document.getElementById('stopTrainBtn').style.display = 'inline-block';
+            document.getElementById('progressSection').style.display = 'block';
+            
+            showLoading('正在初始化训练...');
+            
+            try {
+                const response = await fetch('/api/train', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model_key: modelName,
+                        architecture: architecture,
+                        epochs: epochs,
+                        batch_size: batchSize,
+                        dataset: 'mnist'
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                hideLoading();
+                
+                trainingInterval = setInterval(() => {
+                    checkTrainingProgress(modelName);
+                }, 1000);
+                
+            } catch (error) {
+                showError('启动训练失败: ' + error.message);
+                stopTrainingUI();
+            }
+        }
+        
+        async function checkTrainingProgress(modelKey) {
+            try {
+                const response = await fetch(`/api/train/progress?model_key=${modelKey}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    console.error('获取进度失败:', data.error);
+                    return;
+                }
+                
+                const progress = Math.round(data.progress);
+                document.getElementById('trainProgressBar').style.width = `${progress}%`;
+                document.getElementById('trainProgressBar').textContent = `${progress}%`;
+                document.getElementById('progressText').textContent = `训练进度: ${progress}%`;
+                
+                if (data.current_epoch > 0) {
+                    document.getElementById('epochText').textContent = 
+                        `Epoch: ${data.current_epoch}/${data.total_epochs}`;
+                    
+                    const history = data.history;
+                    if (history.accuracy.length > 0) {
+                        const idx = history.accuracy.length - 1;
+                        document.getElementById('trainAcc').textContent = 
+                            (history.accuracy[idx] * 100).toFixed(2) + '%';
+                        document.getElementById('valAcc').textContent = 
+                            (history.val_accuracy[idx] * 100).toFixed(2) + '%';
+                        document.getElementById('trainLoss').textContent = 
+                            history.loss[idx].toFixed(4);
+                        document.getElementById('valLoss').textContent = 
+                            history.val_loss[idx].toFixed(4);
+                    }
+                }
+                
+                if (!data.is_training) {
+                    clearInterval(trainingInterval);
+                    stopTrainingUI();
+                    
+                    if (data.error) {
+                        showError('训练失败: ' + data.error);
+                    } else {
+                        showSuccess('训练完成！模型已保存');
+                        loadModelInfo();
+                    }
+                }
+                
+            } catch (error) {
+                console.error('检查进度失败:', error);
+            }
+        }
+        
+        function stopTraining() {
+            clearInterval(trainingInterval);
+            stopTrainingUI();
+            showSuccess('已停止训练监控');
+        }
+        
+        function stopTrainingUI() {
+            document.getElementById('trainBtn').style.display = 'inline-block';
+            document.getElementById('stopTrainBtn').style.display = 'none';
+            clearInterval(trainingInterval);
+        }
+        
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('dragover');
+        }
+        
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('dragover');
+        }
+        
+        function handleDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            processBatchFiles(files);
+        }
+        
+        function handleBatchFiles(e) {
+            const files = e.target.files;
+            processBatchFiles(files);
+        }
+        
+        async function processBatchFiles(files) {
+            if (files.length === 0) return;
+            
+            showLoading(`正在处理 ${files.length} 张图片...`);
+            
+            const resultsContainer = document.getElementById('batchResults');
+            resultsContainer.innerHTML = '';
+            
+            const imageDataList = [];
+            
+            for (const file of files) {
+                if (!file.type.startsWith('image/')) continue;
+                
+                const dataUrl = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.readAsDataURL(file);
+                });
+                
+                imageDataList.push(dataUrl);
+            }
+            
+            try {
+                const response = await fetch('/api/predict/batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        images: imageDataList,
+                        model: currentModel
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                
+                resultsContainer.innerHTML = `
+                    <div style="margin-bottom: 15px; padding: 10px; background: #e8f5e9; border-radius: 8px;">
+                        处理完成: ${data.successful}/${data.total} 成功
+                    </div>
+                `;
+                
+                data.results.forEach((result, idx) => {
+                    const item = document.createElement('div');
+                    item.className = 'batch-result-item';
+                    
+                    if (result.success) {
+                        item.innerHTML = `
+                            <img src="${imageDataList[idx]}" alt="Image ${idx + 1}">
+                            <div>
+                                <strong>预测: ${result.digit}</strong><br>
+                                <span style="color: #666;">置信度: ${(result.confidence * 100).toFixed(1)}%</span>
+                            </div>
+                        `;
+                    } else {
+                        item.innerHTML = `
+                            <img src="${imageDataList[idx]}" alt="Image ${idx + 1}">
+                            <div style="color: var(--danger);">
+                                <strong>处理失败</strong><br>
+                                <span>${result.error}</span>
+                            </div>
+                        `;
+                    }
+                    
+                    resultsContainer.appendChild(item);
+                });
+                
+                hideLoading();
+                
+            } catch (error) {
+                showError('批量预测失败: ' + error.message);
+            }
+        }
+        
+        function switchTab(tabName) {
+            document.querySelectorAll('.tabs-container > .tabs > .tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tabs-container > .tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName + '-tab').classList.add('active');
+            
+            if (tabName === 'history') {
+                loadCorrectionHistory();
+            }
+        }
+        
+        function switchSubTab(tabName) {
+            const vizContent = document.getElementById('viz-content');
+            
+            document.querySelectorAll('#viz-tab .tabs .tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            switch(tabName) {
+                case 'confusion':
+                    vizContent.innerHTML = `
+                        <p style="color: #666; margin-bottom: 10px;">
+                            混淆矩阵展示了模型在测试集上对每个数字的识别情况
+                        </p>
+                        <button class="btn btn-primary" onclick="loadConfusionMatrix()">加载混淆矩阵</button>
+                        <div id="viz-image-container" style="margin-top: 15px;"></div>
+                    `;
+                    break;
+                case 'accuracy':
+                    vizContent.innerHTML = `
+                        <p style="color: #666; margin-bottom: 10px;">
+                            准确率曲线展示了模型训练过程中的学习过程
+                        </p>
+                        <button class="btn btn-primary" onclick="loadAccuracyCurve()">加载准确率曲线</button>
+                        <div id="viz-image-container" style="margin-top: 15px;"></div>
+                    `;
+                    break;
+                case 'features':
+                    vizContent.innerHTML = `
+                        <p style="color: #666; margin-bottom: 10px;">
+                            特征图展示了CNN各卷积层对输入图像的激活响应
+                            <br><strong>提示:</strong> 请先在左侧画布书写数字并点击"特征图"按钮
+                        </p>
+                        <div id="viz-image-container" style="margin-top: 15px;"></div>
+                    `;
+                    break;
+                case 'gradcam':
+                    vizContent.innerHTML = `
+                        <p style="color: #666; margin-bottom: 10px;">
+                            Grad-CAM热力图可视化了模型做出预测时关注的图像区域
+                            <br><strong>提示:</strong> 请先在左侧画布书写数字并点击"热力图"按钮
+                        </p>
+                        <div id="viz-image-container" style="margin-top: 15px;"></div>
+                    `;
+                    break;
+                case 'errors':
+                    vizContent.innerHTML = `
+                        <p style="color: #666; margin-bottom: 10px;">
+                            易错样本展示了模型在测试集上识别错误的样本
+                        </p>
+                        <button class="btn btn-primary" onclick="loadErrorSamples()">加载易错样本</button>
+                        <div id="viz-image-container" style="margin-top: 15px;"></div>
+                    `;
+                    break;
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadModelInfo();
+        });
+    </script>
+</body>
+</html>
